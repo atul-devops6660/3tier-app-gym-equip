@@ -1,0 +1,54 @@
+services:
+  web:
+    build: ./web
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    depends_on:
+      - app
+    networks:
+      - front
+      - back
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    environment:
+      - NODE_ENV=production
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=gymdb
+      - DB_USER=gymuser
+      - DB_PASSWORD=gympass
+      - PORT=3000
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - back
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=gymdb
+      - POSTGRES_USER=gymuser
+      - POSTGRES_PASSWORD=gympass
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - back
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gymuser -d gymdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  front:
+  back:
+    internal: true
+
+volumes:
+  db_data:
